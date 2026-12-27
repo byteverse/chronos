@@ -1097,27 +1097,42 @@ buildMonthMatch :: a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> M
 buildMonthMatch a b c d e f g h i j k l =
   MonthMatch (Vector.fromListN 12 [a, b, c, d, e, f, g, h, i, j, k, l])
 
--- | Match a 'Month' against a 'MonthMatch'.
+{- | Match a 'Month' against a 'MonthMatch'. Months are zero-indexed, so
+  an out-of-range 'Month' (anything outside of 0 to 11 for a 'MonthMatch'
+  built with 'buildMonthMatch') is an error.
+-}
 caseMonth :: MonthMatch a -> Month -> a
-caseMonth (MonthMatch v) (Month ix) = Vector.unsafeIndex v ix
+caseMonth (MonthMatch v) (Month ix)
+  | ix >= 0 && ix < Vector.length v = Vector.unsafeIndex v ix
+  | otherwise = errorWithoutStackTrace ("Chronos.caseMonth: month out of range: " ++ show ix)
 
 -- | Build an 'UnboxedMonthMatch' from twelve (12) values.
 buildUnboxedMonthMatch :: (UVector.Unbox a) => a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> a -> UnboxedMonthMatch a
 buildUnboxedMonthMatch a b c d e f g h i j k l =
   UnboxedMonthMatch (UVector.fromListN 12 [a, b, c, d, e, f, g, h, i, j, k, l])
 
--- | Match a 'Month' against an 'UnboxedMonthMatch'.
+{- | Match a 'Month' against an 'UnboxedMonthMatch'. Months are zero-indexed,
+  so an out-of-range 'Month' (anything outside of 0 to 11 for an
+  'UnboxedMonthMatch' built with 'buildUnboxedMonthMatch') is an error.
+-}
 caseUnboxedMonth :: (UVector.Unbox a) => UnboxedMonthMatch a -> Month -> a
-caseUnboxedMonth (UnboxedMonthMatch v) (Month ix) = UVector.unsafeIndex v ix
+caseUnboxedMonth (UnboxedMonthMatch v) (Month ix)
+  | ix >= 0 && ix < UVector.length v = UVector.unsafeIndex v ix
+  | otherwise = errorWithoutStackTrace ("Chronos.caseUnboxedMonth: month out of range: " ++ show ix)
 
 -- | Build a 'DayOfWeekMatch' from seven (7) values.
 buildDayOfWeekMatch :: a -> a -> a -> a -> a -> a -> a -> DayOfWeekMatch a
 buildDayOfWeekMatch a b c d e f g =
   DayOfWeekMatch (Vector.fromListN 7 [a, b, c, d, e, f, g])
 
--- | Match a 'DayOfWeek' against a 'DayOfWeekMatch'.
+{- | Match a 'DayOfWeek' against a 'DayOfWeekMatch'. Days of the week are
+  zero-indexed, so an out-of-range 'DayOfWeek' (anything outside of 0 to 6
+  for a 'DayOfWeekMatch' built with 'buildDayOfWeekMatch') is an error.
+-}
 caseDayOfWeek :: DayOfWeekMatch a -> DayOfWeek -> a
-caseDayOfWeek (DayOfWeekMatch v) (DayOfWeek ix) = Vector.unsafeIndex v ix
+caseDayOfWeek (DayOfWeekMatch v) (DayOfWeek ix)
+  | ix >= 0 && ix < Vector.length v = Vector.unsafeIndex v ix
+  | otherwise = errorWithoutStackTrace ("Chronos.caseDayOfWeek: day of week out of range: " ++ show ix)
 
 {- | Given a 'Date' and a separator, construct a 'Text' 'TB.Builder'
   corresponding to Year\/Month\/Day encoding.

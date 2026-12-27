@@ -10,6 +10,7 @@ module Main (main) where
 
 import qualified Chronos as C
 import Chronos.Types
+import Control.Exception (ErrorCall (..), evaluate, try)
 import qualified Data.Aeson as AE
 import qualified Data.Attoparsec.ByteString as AttoBS
 import qualified Data.Attoparsec.Text as Atto
@@ -25,7 +26,7 @@ import Test.Framework (Test, defaultMainWithOpts, testGroup)
 import qualified Test.Framework as TF
 import qualified Test.Framework.Providers.HUnit as PH
 import Test.Framework.Providers.QuickCheck2 (testProperty)
-import Test.HUnit (Assertion, assertBool, (@?=))
+import Test.HUnit (Assertion, assertBool, assertFailure, (@?=))
 import Test.QuickCheck (Arbitrary (..), arbitraryBoundedEnum, choose, chooseInt, discard, elements, genericShrink, suchThat)
 import Test.QuickCheck.Property (Result (..), failed, succeeded)
 import qualified Torsor as T
@@ -677,7 +678,69 @@ tests =
           let dt = Datetime (Date (Year 3000) (Month 11) (DayOfMonth 31)) (TimeOfDay 0 0 0)
            in AE.eitherDecode (AE.encode dt) @?= Right dt
       ]
+  , testGroup
+      "Out-of-range Month and DayOfWeek"
+      [ testGroup
+          "caseMonth"
+          [ PH.testCase "all valid months" $
+              map (C.caseMonth monthIndices . Month) [0 .. 11] @?= [0 .. 11]
+          , PH.testCase "Month (-1)" $ assertErrorCall (C.caseMonth monthIndices (Month (-1)))
+          , PH.testCase "Month 12" $ assertErrorCall (C.caseMonth monthIndices (Month 12))
+          , PH.testCase "Month 13" $ assertErrorCall (C.caseMonth monthIndices (Month 13))
+          ]
+      , testGroup
+          "caseUnboxedMonth"
+          [ PH.testCase "all valid months" $
+              map (C.caseUnboxedMonth unboxedMonthIndices . Month) [0 .. 11] @?= [0 .. 11]
+          , PH.testCase "Month (-1)" $ assertErrorCall (C.caseUnboxedMonth unboxedMonthIndices (Month (-1)))
+          , PH.testCase "Month 12" $ assertErrorCall (C.caseUnboxedMonth unboxedMonthIndices (Month 12))
+          , PH.testCase "Month 13" $ assertErrorCall (C.caseUnboxedMonth unboxedMonthIndices (Month 13))
+          ]
+      , testGroup
+          "caseDayOfWeek"
+          [ PH.testCase "all valid days of the week" $
+              map (C.caseDayOfWeek dayOfWeekIndices . DayOfWeek) [0 .. 6] @?= [0 .. 6]
+          , PH.testCase "DayOfWeek (-1)" $ assertErrorCall (C.caseDayOfWeek dayOfWeekIndices (DayOfWeek (-1)))
+          , PH.testCase "DayOfWeek 7" $ assertErrorCall (C.caseDayOfWeek dayOfWeekIndices (DayOfWeek 7))
+          ]
+      , testGroup
+          "dateToDay"
+          [ PH.testCase "Month (-1)" $
+              assertErrorCall (C.dateToDay (Date (Year 2025) (Month (-1)) (DayOfMonth 10)))
+          , PH.testCase "Month 12" $
+              assertErrorCall (C.dateToDay (Date (Year 2025) (Month 12) (DayOfMonth 10)))
+          , PH.testCase "Month 13" $
+              assertErrorCall (C.dateToDay (Date (Year 2025) (Month 13) (DayOfMonth 10)))
+          ]
+      , testGroup
+          "daysInMonth"
+          [ PH.testCase "Month (-1)" $ assertErrorCall (C.daysInMonth False (Month (-1)))
+          , PH.testCase "Month 12" $ assertErrorCall (C.daysInMonth True (Month 12))
+          ]
+      ]
   ]
+
+-- | Each month maps to its own zero-based index.
+monthIndices :: MonthMatch Int
+monthIndices = C.buildMonthMatch 0 1 2 3 4 5 6 7 8 9 10 11
+
+-- | Each month maps to its own zero-based index.
+unboxedMonthIndices :: UnboxedMonthMatch Int
+unboxedMonthIndices = C.buildUnboxedMonthMatch 0 1 2 3 4 5 6 7 8 9 10 11
+
+-- | Each day of the week maps to its own zero-based index.
+dayOfWeekIndices :: DayOfWeekMatch Int
+dayOfWeekIndices = C.buildDayOfWeekMatch 0 1 2 3 4 5 6
+
+{- | Assert that evaluating the given value throws an 'ErrorCall' rather than
+  crashing or returning a garbage result.
+-}
+assertErrorCall :: (Show a) => a -> Assertion
+assertErrorCall x = do
+  result <- try (evaluate x)
+  case result of
+    Left (ErrorCall _) -> pure ()
+    Right v -> assertFailure ("expected an ErrorCall, but evaluation returned " ++ show v)
 
 failure :: String -> Result
 failure msg =
